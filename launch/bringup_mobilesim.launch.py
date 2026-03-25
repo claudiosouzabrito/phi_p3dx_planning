@@ -25,7 +25,7 @@ from launch.substitutions import PathJoinSubstitution
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, TimerAction, IncludeLaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
@@ -115,6 +115,10 @@ def generate_launch_description():
         ],
     )
 
+    rviz_config_file = PythonExpression([
+        "'", join(pkg_description, 'rviz', 'rviz_map.rviz'), "' if '", slam, "' == 'false' else '", join(pkg_description, 'rviz', 'rviz.rviz'), "'"
+    ])
+
     rviz_launch = TimerAction(
         period=4.0,
         actions=[
@@ -126,6 +130,7 @@ def generate_launch_description():
                 launch_arguments={
                     'robot_namespace': namespace,
                     'use_sim_time': 'false',
+                    'rviz_config': rviz_config_file,
                 }.items(),
             ),
         ],

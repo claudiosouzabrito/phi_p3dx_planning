@@ -59,10 +59,19 @@ def generate_launch_description():
                     {'node_names': ['map_server']}]
     )
 
+    start_static_transform_cmd = Node(
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        name='static_transform_publisher_map_odom',
+        output='screen',
+        arguments=['0', '0', '0', '0', '0', '0', 'map', 'odom']
+    )
+
     ld = LaunchDescription()
     ld.add_action(declare_map_name_cmd)
     ld.add_action(declare_use_sim_time_cmd)
     ld.add_action(start_map_server_cmd)
     ld.add_action(start_lifecycle_manager_cmd)
+    ld.add_action(start_static_transform_cmd)
 
     return ld

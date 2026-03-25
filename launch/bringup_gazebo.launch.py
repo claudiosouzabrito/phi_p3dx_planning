@@ -26,7 +26,7 @@ from os.path import join
 from launch.conditions import IfCondition, UnlessCondition
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 
@@ -69,6 +69,10 @@ def generate_launch_description():
         }.items()
     )
 
+    rviz_config_file = PythonExpression([
+        "'", join(pkg_description, 'rviz', 'rviz_map.rviz'), "' if '", slam, "' == 'false' else '", join(pkg_description, 'rviz', 'rviz.rviz'), "'"
+    ])
+
     rviz_launch = TimerAction(
         period=3.0,
         actions=[
@@ -77,7 +81,8 @@ def generate_launch_description():
                 condition=IfCondition(use_rviz),
                 launch_arguments={
                     'robot_namespace': namespace,
-                    'use_sim_time': 'true'
+                    'use_sim_time': 'true',
+                    'rviz_config': rviz_config_file,
                 }.items()
             )
         ]
@@ -113,8 +118,8 @@ def generate_launch_description():
         DeclareLaunchArgument("map_name", default_value="obstacles"),
         DeclareLaunchArgument("slam", default_value="false"),
         DeclareLaunchArgument("robot_namespace", default_value=""),
-        DeclareLaunchArgument("x", default_value="0.0"),
-        DeclareLaunchArgument("y", default_value="0.5"),
+        DeclareLaunchArgument("x", default_value="-0.1686"),
+        DeclareLaunchArgument("y", default_value="0.0154"),
         DeclareLaunchArgument("yaw", default_value="0.0"),
         DeclareLaunchArgument("use_rviz", default_value="true"),
         
