@@ -54,7 +54,7 @@ PlanningNode::PlanningNode(const std::string &node_name, double timer_period)
   nodes_marker_.header.frame_id = "map";
   nodes_marker_.header.stamp.sec = 0;
   nodes_marker_.header.stamp.nanosec = 0;
-  nodes_marker_.ns = "rrt_nodes";
+  nodes_marker_.ns = "tree_nodes";
   nodes_marker_.id = 0;
   nodes_marker_.type = visualization_msgs::msg::Marker::SPHERE_LIST;
   nodes_marker_.action = visualization_msgs::msg::Marker::ADD;
@@ -71,7 +71,7 @@ PlanningNode::PlanningNode(const std::string &node_name, double timer_period)
   edges_marker_.header.frame_id = "map";
   edges_marker_.header.stamp.sec = 0;
   edges_marker_.header.stamp.nanosec = 0;
-  edges_marker_.ns = "rrt_edges";
+  edges_marker_.ns = "tree_edges";
   edges_marker_.id = 1;
   edges_marker_.type = visualization_msgs::msg::Marker::LINE_LIST;
   edges_marker_.action = visualization_msgs::msg::Marker::ADD;

@@ -26,6 +26,7 @@ from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy
 
 from geometry_msgs.msg import Twist, PoseStamped
 from nav_msgs.msg import Odometry, OccupancyGrid
+from visualization_msgs.msg import Marker, MarkerArray
 from sensor_msgs.msg import LaserScan, PointCloud2
 from sensor_msgs_py import point_cloud2
 
@@ -92,6 +93,39 @@ class PlanningNode(Node):
 
         # Publisher para comandos de velocidade
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel', 10)
+
+        # Publisher para visualizar as arvores de exploracao/planejamento
+        self.marker_pub = self.create_publisher(MarkerArray, 'tree_markers', 10)
+
+        # Configuracao padrao dos markers de nos (esferas)
+        self.nodes_marker = Marker()
+        self.nodes_marker.header.frame_id = 'map'
+        self.nodes_marker.ns = 'tree_nodes'
+        self.nodes_marker.id = 0
+        self.nodes_marker.type = Marker.SPHERE_LIST
+        self.nodes_marker.action = Marker.ADD
+        self.nodes_marker.pose.orientation.w = 1.0
+        self.nodes_marker.scale.x = 0.1
+        self.nodes_marker.scale.y = 0.1
+        self.nodes_marker.scale.z = 0.1
+        self.nodes_marker.color.r = 1.0
+        self.nodes_marker.color.g = 0.0
+        self.nodes_marker.color.b = 1.0
+        self.nodes_marker.color.a = 1.0
+
+        # Configuracao padrao dos markers de arestas (linhas)
+        self.edges_marker = Marker()
+        self.edges_marker.header.frame_id = 'map'
+        self.edges_marker.ns = 'tree_edges'
+        self.edges_marker.id = 1
+        self.edges_marker.type = Marker.LINE_LIST
+        self.edges_marker.action = Marker.ADD
+        self.edges_marker.pose.orientation.w = 1.0
+        self.edges_marker.scale.x = 0.02  # Espessura da linha
+        self.edges_marker.color.r = 0.5
+        self.edges_marker.color.g = 0.0
+        self.edges_marker.color.b = 0.5
+        self.edges_marker.color.a = 1.0
 
         # Subscribers para sensores e objetivos
         self.create_subscription(
