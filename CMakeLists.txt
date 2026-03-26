@@ -16,6 +16,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 find_package(ros_gz_sim REQUIRED)
 find_package(ros_gz_bridge REQUIRED)
@@ -33,6 +34,7 @@ ament_target_dependencies(planning_example_cpp
   nav_msgs
   tf2
   tf2_geometry_msgs
+  visualization_msgs
 )
 
 install(TARGETS planning_example_cpp

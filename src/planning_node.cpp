@@ -47,6 +47,41 @@ PlanningNode::PlanningNode(const std::string &node_name, double timer_period)
     std::chrono::duration<double>(timer_period),
     std::bind(&PlanningNode::control_loop, this));
 
+  // Publisher para visualizar as arvores de exploracao/planejamento
+  marker_pub_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("tree_markers", 10);
+
+  // Configuracao padrao dos markers de nos (esferas)
+  nodes_marker_.header.frame_id = "map";
+  nodes_marker_.header.stamp.sec = 0;
+  nodes_marker_.header.stamp.nanosec = 0;
+  nodes_marker_.ns = "rrt_nodes";
+  nodes_marker_.id = 0;
+  nodes_marker_.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+  nodes_marker_.action = visualization_msgs::msg::Marker::ADD;
+  nodes_marker_.pose.orientation.w = 1.0;
+  nodes_marker_.scale.x = 0.1;
+  nodes_marker_.scale.y = 0.1;
+  nodes_marker_.scale.z = 0.1;
+  nodes_marker_.color.r = 1.0;
+  nodes_marker_.color.g = 0.0;
+  nodes_marker_.color.b = 1.0;
+  nodes_marker_.color.a = 1.0;
+
+  // Configuracao padrao dos markers de arestas (linhas)
+  edges_marker_.header.frame_id = "map";
+  edges_marker_.header.stamp.sec = 0;
+  edges_marker_.header.stamp.nanosec = 0;
+  edges_marker_.ns = "rrt_edges";
+  edges_marker_.id = 1;
+  edges_marker_.type = visualization_msgs::msg::Marker::LINE_LIST;
+  edges_marker_.action = visualization_msgs::msg::Marker::ADD;
+  edges_marker_.pose.orientation.w = 1.0;
+  edges_marker_.scale.x = 0.02; // Espessura da linha
+  edges_marker_.color.r = 0.5;
+  edges_marker_.color.g = 0.0;
+  edges_marker_.color.b = 0.5;
+  edges_marker_.color.a = 1.0;
+
   RCLCPP_INFO(this->get_logger(), "[%s] iniciado — use '2D Nav Goal' no RViz para enviar um goal.", node_name.c_str());
 }
 

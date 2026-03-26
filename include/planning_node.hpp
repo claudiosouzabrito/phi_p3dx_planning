@@ -8,6 +8,7 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 
 #include <vector>
 #include <cmath>
@@ -185,6 +186,9 @@ protected:
 
   // Publishers e subscribers
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr marker_pub_;
+  visualization_msgs::msg::Marker nodes_marker_;
+  visualization_msgs::msg::Marker edges_marker_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr laser_sub_;
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sonar_sub_;
