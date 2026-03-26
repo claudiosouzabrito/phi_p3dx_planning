@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-Módulo principal para navegação autônoma em ROS2.
+Módulo principal para planejamento autônomo em ROS2.
 
-Este módulo define a classe NavigationNode, uma classe base para implementar
-algoritmos de navegação reativa em robôs móveis. Ela gerencia a leitura de
-sensores (odometria e laser), recebimento de objetivos (goals) do RViz,
+Este módulo define a classe PlanningNode, uma classe base para implementar
+algoritmos de planejamento em robôs móveis. Ela gerencia a leitura de
+sensores (odometria e laser), mapa global, recebimento de objetivos (goals) do RViz,
 e publicação de comandos de velocidade.
 
 Exemplo de uso:
-    class MyNavigator(NavigationNode):
+    class MyPlanner(PlanningNode):
         def on_goal(self):
             self.get_logger().info('Novo objetivo recebido!')
 
         def _control_loop(self):
             if self.has_goal():
-                # Lógica de navegação aqui
+                # Lógica de planejamento aqui
                 pass
 """
 
@@ -22,10 +22,10 @@ import math
 import numpy as np
 
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy
 
 from geometry_msgs.msg import Twist, PoseStamped
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, OccupancyGrid
 from sensor_msgs.msg import LaserScan, PointCloud2
 from sensor_msgs_py import point_cloud2
 
@@ -43,23 +43,24 @@ def yaw_from_quaternion(x: float, y: float, z: float, w: float) -> float:
     return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
 
 
-class NavigationNode(Node):
+class PlanningNode(Node):
     """
-    Classe base para nós de navegação em ROS2.
+    Classe base para nós de planejamento em ROS2.
 
-    Gerencia odometria, dados do laser, objetivos (goals) e comandos de velocidade.
-    Deve ser herdada para implementar algoritmos específicos de navegação.
+    Gerencia odometria, dados do laser, objetivos (goals), mapa global e comandos de velocidade.
+    Deve ser herdada para implementar algoritmos específicos de planejamento.
 
     Atributos:
         x, y, theta: Posição e orientação atual do robô.
         laser_ranges: Array com distâncias do laser (inf para inválidos).
         goal: Tupla (x, y) do objetivo atual, ou None.
+        map_msg: O grid de ocupação mais recente (OccupancyGrid), ou None.
     """
 
-    def __init__(self, node_name: str = 'navigation_node',
+    def __init__(self, node_name: str = 'planning_node',
                  timer_period: float = 0.05):
         """
-        Inicializa o nó de navegação.
+        Inicializa o nó de planejamento.
 
         Args:
             node_name: Nome do nó ROS2.
@@ -82,9 +83,12 @@ class NavigationNode(Node):
         self.sonar_ranges: np.ndarray = np.array([])
         self.sonar_angles: np.ndarray = np.array([])
 
-        # Objetivo de navegação (definido pelo RViz)
+        # Objetivo de planejamento (definido pelo RViz)
         self.goal: tuple | None = None
         self.goal_theta: float = 0.0
+
+        # Mapa global / grid de planejamento
+        self.map_msg: OccupancyGrid | None = None
 
         # Publisher para comandos de velocidade
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel', 10)
@@ -104,6 +108,13 @@ class NavigationNode(Node):
         # /goal_pose é publicado pelo botão "2D Nav Goal" do RViz2
         self.create_subscription(
             PoseStamped, '/goal_pose', self._cb_goal, 10)
+
+        map_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL
+        )
+        self.create_subscription(
+            OccupancyGrid, '/map', self._cb_map, map_qos)
 
         # Timer para executar o loop de controle periodicamente
         self.create_timer(timer_period, self._control_loop)
@@ -184,7 +195,7 @@ class NavigationNode(Node):
 
     def _cb_goal(self, msg: PoseStamped) -> None:
         """
-        Callback para objetivos de navegação (/goal_pose).
+        Callback para objetivos de planejamento (/goal_pose).
 
         Define o novo objetivo e chama o hook on_goal().
 
@@ -199,6 +210,15 @@ class NavigationNode(Node):
             f'y={self.goal[1]:.2f}  θ={math.degrees(self.goal_theta):.1f}°'
         )
         self.on_goal()
+
+    def _cb_map(self, msg: OccupancyGrid) -> None:
+        """
+        Callback para o mapa (/map).
+
+        Atualiza o mapa salvo e chama o hook on_map().
+        """
+        self.map_msg = msg
+        self.on_map()
 
     def on_odom(self) -> None:
         """
@@ -228,7 +248,13 @@ class NavigationNode(Node):
         """
         Hook chamado após receber um novo objetivo.
 
-        Sobrescreva em subclasses para iniciar navegação.
+        Sobrescreva em subclasses para iniciar planejamento.
+        """
+        pass
+
+    def on_map(self) -> None:
+        """
+        Hook chamado após receber o mapa pela primeira vez ou quando for atualizado.
         """
         pass
 
@@ -358,6 +384,6 @@ class NavigationNode(Node):
         """
         Loop de controle executado periodicamente (padrão 20 Hz).
 
-        Sobrescreva em subclasses para implementar a lógica de navegação.
+        Sobrescreva em subclasses para implementar a lógica de planejamento.
         """
         pass

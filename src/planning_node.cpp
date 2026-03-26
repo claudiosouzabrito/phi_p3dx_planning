@@ -1,15 +1,16 @@
-#include "navigation_node.hpp"
+#include "planning_node.hpp"
 
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2/LinearMath/Matrix3x3.h>
 #include <algorithm>
 #include <numeric>
 
-NavigationNode::NavigationNode(const std::string &node_name, double timer_period)
+PlanningNode::PlanningNode(const std::string &node_name, double timer_period)
   : Node(node_name),
     x_(0.0), y_(0.0), theta_(0.0),
     laser_angle_min_(0.0), laser_angle_max_(0.0), laser_angle_increment_(0.0),
-    goal_(std::make_tuple(0.0, 0.0)), goal_theta_(0.0), has_goal_(false)
+    goal_(std::make_tuple(0.0, 0.0)), goal_theta_(0.0), has_goal_(false),
+    map_msg_(nullptr)
 {
   // Publisher: comandos de velocidade
   cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
@@ -17,32 +18,39 @@ NavigationNode::NavigationNode(const std::string &node_name, double timer_period
   // Subscriber: odometria
   odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
     "odom", 10,
-    std::bind(&NavigationNode::odom_callback, this, std::placeholders::_1));
+    std::bind(&PlanningNode::odom_callback, this, std::placeholders::_1));
 
   // Subscriber: scan laser
   laser_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
     "laser_scan", 10,
-    std::bind(&NavigationNode::laser_callback, this, std::placeholders::_1));
+    std::bind(&PlanningNode::laser_callback, this, std::placeholders::_1));
 
   // Subscriber: sonar point cloud
   sonar_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
     "sonar_cloud", 10,
-    std::bind(&NavigationNode::sonar_callback, this, std::placeholders::_1));
+    std::bind(&PlanningNode::sonar_callback, this, std::placeholders::_1));
 
-  // Subscriber: objetivo de navegação
+  // Subscriber: objetivo de planejamento
   goal_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
     "goal_pose", 10,
-    std::bind(&NavigationNode::goal_callback, this, std::placeholders::_1));
+    std::bind(&PlanningNode::goal_callback, this, std::placeholders::_1));
+
+  // Subscriber: mapa global
+  rclcpp::QoS map_qos(rclcpp::KeepLast(1));
+  map_qos.transient_local();
+  map_sub_ = this->create_subscription<nav_msgs::msg::OccupancyGrid>(
+    "map", map_qos,
+    std::bind(&PlanningNode::map_callback, this, std::placeholders::_1));
 
   // Timer para loop de controle
   timer_ = this->create_wall_timer(
     std::chrono::duration<double>(timer_period),
-    std::bind(&NavigationNode::control_loop, this));
+    std::bind(&PlanningNode::control_loop, this));
 
   RCLCPP_INFO(this->get_logger(), "[%s] iniciado — use '2D Nav Goal' no RViz para enviar um goal.", node_name.c_str());
 }
 
-void NavigationNode::odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
+void PlanningNode::odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
 {
   x_ = msg->pose.pose.position.x;
   y_ = msg->pose.pose.position.y;
@@ -60,7 +68,7 @@ void NavigationNode::odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
   on_odom();
 }
 
-void NavigationNode::laser_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg)
+void PlanningNode::laser_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg)
 {
   laser_ranges_.clear();
   for (float r : msg->ranges) {
@@ -77,7 +85,7 @@ void NavigationNode::laser_callback(const sensor_msgs::msg::LaserScan::SharedPtr
   on_laser();
 }
 
-void NavigationNode::sonar_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+void PlanningNode::sonar_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
 {
   sonar_ranges_.clear();
 
@@ -102,7 +110,7 @@ void NavigationNode::sonar_callback(const sensor_msgs::msg::PointCloud2::SharedP
   on_sonar();
 }
 
-void NavigationNode::goal_callback(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
+void PlanningNode::goal_callback(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
 {
   goal_ = std::make_tuple(msg->pose.position.x, msg->pose.position.y);
 
@@ -125,22 +133,28 @@ void NavigationNode::goal_callback(const geometry_msgs::msg::PoseStamped::Shared
   on_goal();
 }
 
-std::tuple<double, double, double> NavigationNode::get_pose() const
+void PlanningNode::map_callback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
+{
+  map_msg_ = msg;
+  on_map();
+}
+
+std::tuple<double, double, double> PlanningNode::get_pose() const
 {
   return std::make_tuple(x_, y_, theta_);
 }
 
-bool NavigationNode::has_laser_data() const
+bool PlanningNode::has_laser_data() const
 {
   return !laser_ranges_.empty();
 }
 
-bool NavigationNode::has_sonar_data() const
+bool PlanningNode::has_sonar_data() const
 {
   return !sonar_ranges_.empty();
 }
 
-double NavigationNode::get_region_distance(size_t idx_start, size_t idx_end) const
+double PlanningNode::get_region_distance(size_t idx_start, size_t idx_end) const
 {
   if (!has_laser_data()) {
     return std::numeric_limits<double>::infinity();
@@ -154,7 +168,7 @@ double NavigationNode::get_region_distance(size_t idx_start, size_t idx_end) con
   return *min_it;
 }
 
-double NavigationNode::get_front_distance(double half_angle_deg) const
+double PlanningNode::get_front_distance(double half_angle_deg) const
 {
   if (!has_laser_data()) {
     return std::numeric_limits<double>::infinity();
@@ -167,19 +181,19 @@ double NavigationNode::get_front_distance(double half_angle_deg) const
   return get_region_distance(start, end);
 }
 
-bool NavigationNode::has_goal() const
+bool PlanningNode::has_goal() const
 {
   return has_goal_;
 }
 
-void NavigationNode::clear_goal()
+void PlanningNode::clear_goal()
 {
   goal_ = std::make_tuple(0.0, 0.0);
   has_goal_ = false;
-  RCLCPP_INFO(this->get_logger(), "Objetivo atingido.");
+  RCLCPP_INFO(this->get_logger(), "Objetivo concluido.");
 }
 
-double NavigationNode::distance_to_goal() const
+double PlanningNode::distance_to_goal() const
 {
   if (!has_goal()) {
     return std::numeric_limits<double>::infinity();
@@ -189,7 +203,7 @@ double NavigationNode::distance_to_goal() const
   return std::hypot(dx, dy);
 }
 
-double NavigationNode::angle_to_goal() const
+double PlanningNode::angle_to_goal() const
 {
   if (!has_goal()) {
     return 0.0;
@@ -201,7 +215,7 @@ double NavigationNode::angle_to_goal() const
   return std::atan2(std::sin(err), std::cos(err));
 }
 
-void NavigationNode::publish_velocity(double v, double w)
+void PlanningNode::publish_velocity(double v, double w)
 {
   geometry_msgs::msg::Twist twist;
   twist.linear.x = v;
@@ -209,7 +223,7 @@ void NavigationNode::publish_velocity(double v, double w)
   cmd_vel_pub_->publish(twist);
 }
 
-void NavigationNode::stop()
+void PlanningNode::stop()
 {
   publish_velocity(0.0, 0.0);
 }

@@ -24,8 +24,8 @@ find_package(ros_gz_bridge REQUIRED)
 include_directories(include)
 
 # ---------- C++ executable node ----------
-add_executable(control_example_cpp src/control_example.cpp src/navigation_node.cpp)
-ament_target_dependencies(control_example_cpp
+add_executable(planning_example_cpp src/planning_example.cpp src/planning_node.cpp)
+ament_target_dependencies(planning_example_cpp
   rclcpp
   std_msgs
   geometry_msgs
@@ -35,7 +35,7 @@ ament_target_dependencies(control_example_cpp
   tf2_geometry_msgs
 )
 
-install(TARGETS control_example_cpp
+install(TARGETS planning_example_cpp
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -46,9 +46,9 @@ install(DIRECTORY launch config scripts
 ament_python_install_package(${PROJECT_NAME})
 
 install(PROGRAMS
-  scripts/control_example.py
+  scripts/planning_example.py
   DESTINATION lib/${PROJECT_NAME}
-  RENAME control_example_py
+  RENAME planning_example_py
 )
 
 if(BUILD_TESTING)

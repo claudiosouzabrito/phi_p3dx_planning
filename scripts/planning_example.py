@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """
-Exemplo simples de controle de navegação.
+Exemplo simples de navegação usando mapa para planejamento de trajetória.
 
-Este script implementa um algoritmo básico: gira para alinhar com o objetivo,
-depois anda em linha reta. Para se encontra obstáculo à frente ou se chega ao objetivo.
+Este script implementa uma navegação simples: antes de iniciar, verifica no mapa global
+se o objetivo é válido (livre de obstáculos). Se for livre, gira para alinhar 
+com o objetivo e depois anda em linha reta, parando caso o sensor detecte um obstáculo à frente.
 """
 
 import math
 import rclpy
-from phi_p3dx_navigation.main import NavigationNode
+from phi_p3dx_planning.main import PlanningNode
 
 
-class ControlExample(NavigationNode):
+class PlanningExample(PlanningNode):
     """
-    Navegador de exemplo: gira para o goal, anda em frente, para se encontra obstáculo.
+    Planejador de exemplo: valida o goal no mapa global, gira para o goal, anda em frente, e evita colisão.
     """
 
     def __init__(self):
-        super().__init__(node_name='control_example_navigator', timer_period=0.1)
+        super().__init__(node_name='planning_example_navigator', timer_period=0.1)
 
         # Parâmetros do controle
         self.front_threshold = 0.5  # Distância para parar por obstáculo (m)
@@ -27,7 +28,40 @@ class ControlExample(NavigationNode):
 
     def on_goal(self) -> None:
         """Chamado quando um novo goal é definido."""
-        self.get_logger().info('Novo goal recebido! Iniciando controle simples.')
+        if self.goal is None:
+            return
+            
+        if self.map_msg is None:
+            self.get_logger().warn('Novo goal recebido (nenhum mapa recebido ainda), ignorando.')
+            self.goal = None
+            self.stop()
+            return
+
+        x, y = self.goal
+        res = self.map_msg.info.resolution
+        origin_x = self.map_msg.info.origin.position.x
+        origin_y = self.map_msg.info.origin.position.y
+        width = self.map_msg.info.width
+        height = self.map_msg.info.height
+
+        col = int((x - origin_x) / res)
+        row = int((y - origin_y) / res)
+
+        if 0 <= col < width and 0 <= row < height:
+            idx = row * width + col
+            val = self.map_msg.data[idx]
+            
+            # Considera-se val > 50 como obstáculo ou -1 como desconhecido
+            if val > 50 or val == -1:
+                self.get_logger().warn(f'Goal ocupado ou desconhecido (custo={val}). Ignorando...')
+                self.goal = None
+                self.stop()
+            else:
+                self.get_logger().info(f'Novo goal recebido e é livre (custo={val})! Iniciando...')
+        else:
+            self.get_logger().warn('Goal fora dos limites do mapa. Ignorando...')
+            self.goal = None
+            self.stop()
 
     def _control_loop(self) -> None:
         """Loop de controle"""
@@ -76,7 +110,7 @@ class ControlExample(NavigationNode):
 
 def main(args=None):
     rclpy.init(args=args)
-    navigator = ControlExample()
+    navigator = PlanningExample()
     rclpy.spin(navigator)
     navigator.destroy_node()
     rclpy.shutdown()

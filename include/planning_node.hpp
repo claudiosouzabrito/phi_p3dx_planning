@@ -1,11 +1,12 @@
-#ifndef NAVIGATION_NODE_HPP_
-#define NAVIGATION_NODE_HPP_
+#ifndef PLANNING_NODE_HPP_
+#define PLANNING_NODE_HPP_
 
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/occupancy_grid.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 
 #include <vector>
@@ -13,20 +14,21 @@
 #include <limits>
 
 /**
- * @brief Classe base para nós de navegação em ROS2.
+ * @brief Classe base para nós de planejamento em ROS2.
  *
- * Esta classe gerencia a leitura de sensores (odometria e laser), recebimento de objetivos (goals)
+ * Esta classe gerencia a leitura de sensores (odometria e laser), mapa global, recebimento de objetivos
  * do RViz, e publicação de comandos de velocidade. Deve ser herdada para implementar algoritmos
- * específicos de navegação.
+ * específicos de planejamento.
  *
  * Atributos principais:
  * - x, y, theta: Posição e orientação atual do robô.
  * - laser_ranges: Array com distâncias do laser (inf para inválidos).
  * - goal: Tupla (x, y) do objetivo atual, ou None.
+ * - map_msg: O grid de ocupação mais recente, ou nullptr.
  *
  * Exemplo de uso:
  * @code
- * class MeuNavegador : public NavigationNode {
+ * class MeuPlanejador : public PlanningNode {
  * public:
  *   void on_goal() override {
  *     RCLCPP_INFO(this->get_logger(), "Novo objetivo recebido!");
@@ -34,22 +36,22 @@
  *
  *   void control_loop() override {
  *     if (has_goal()) {
- *       // Lógica de navegação aqui
+ *       // Lógica de planejamento aqui
  *     }
  *   }
  * };
  * @endcode
  */
-class NavigationNode : public rclcpp::Node
+class PlanningNode : public rclcpp::Node
 {
 public:
   /**
-   * @brief Inicializa o nó de navegação.
+   * @brief Inicializa o nó de planejamento.
    *
-   * @param node_name Nome do nó ROS2 (padrão: "navigation_node").
+   * @param node_name Nome do nó ROS2 (padrão: "planning_node").
    * @param timer_period Período do loop de controle em segundos (padrão: 0.05, i.e., 20 Hz).
    */
-  NavigationNode(const std::string &node_name = "navigation_node", double timer_period = 0.05);
+  PlanningNode(const std::string &node_name = "planning_node", double timer_period = 0.05);
 
   /**
    * @brief Retorna a pose atual do robô.
@@ -150,9 +152,14 @@ public:
   virtual void on_sonar() {}
 
   /**
+   * @brief Hook chamado após receber um novo mapa.
+   */
+  virtual void on_map() {}
+
+  /**
    * @brief Hook chamado após receber um novo objetivo.
    *
-   * Sobrescreva em subclasses para iniciar navegação.
+   * Sobrescreva em subclasses para iniciar planejamento.
    */
   virtual void on_goal() {}
 
@@ -168,10 +175,13 @@ protected:
   std::vector<float> sonar_ranges_;
   std::vector<int> sonar_angles_;
 
-  // Objetivo de navegação (definido pelo RViz)
+  // Objetivo de planejamento (definido pelo RViz)
   std::tuple<double, double> goal_;
   double goal_theta_;
   bool has_goal_;
+
+  // Mapa global
+  nav_msgs::msg::OccupancyGrid::SharedPtr map_msg_;
 
   // Publishers e subscribers
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_pub_;
@@ -179,6 +189,7 @@ protected:
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr laser_sub_;
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sonar_sub_;
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_sub_;
+  rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr map_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 
   // Callbacks
@@ -186,13 +197,14 @@ protected:
   void laser_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg);
   void sonar_callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg);
   void goal_callback(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
+  void map_callback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg);
 
   /**
    * @brief Loop de controle executado periodicamente (padrão 20 Hz).
    *
-   * Sobrescreva em subclasses para implementar a lógica de navegação.
+   * Sobrescreva em subclasses para implementar a lógica de planejamento.
    */
   virtual void control_loop() = 0;
 };
 
-#endif  // NAVIGATION_NODE_HPP_
+#endif  // PLANNING_NODE_HPP_
