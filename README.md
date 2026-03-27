@@ -45,7 +45,7 @@ The `phi_p3dx_planning` package provides:
 
 1. Launch the simulation:
    ```bash
-   ros2 launch phi_p3dx_planning bringup_gazebo.launch.py
+   ros2 launch phi_p3dx_planning bringup_gazebo.launch.py map_name:=obstacles
    ```
 2. Run the planning node (Python):
    ```bash
@@ -64,7 +64,7 @@ The `phi_p3dx_planning` package provides:
 
 1. Launch the simulation:
    ```bash
-   ros2 launch phi_p3dx_planning bringup_mobilesim.launch.py
+   ros2 launch phi_p3dx_planning bringup_mobilesim.launch.py map_name:=obstacles
    ```
 
 2. Run the planning node as above.
