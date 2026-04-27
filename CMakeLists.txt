@@ -41,6 +41,38 @@ install(TARGETS planning_example_cpp
   DESTINATION lib/${PROJECT_NAME}
 )
 
+add_executable(RRT src/RRT.cpp src/planning_node.cpp)
+ament_target_dependencies(RRT
+  rclcpp
+  std_msgs
+  geometry_msgs
+  sensor_msgs
+  nav_msgs
+  tf2
+  tf2_geometry_msgs
+  visualization_msgs
+)
+
+install(TARGETS RRT
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+add_executable(RRT_cinematic src/RRT_cinematic.cpp src/planning_node.cpp)
+ament_target_dependencies(RRT_cinematic
+  rclcpp
+  std_msgs
+  geometry_msgs
+  sensor_msgs
+  nav_msgs
+  tf2
+  tf2_geometry_msgs
+  visualization_msgs
+)
+
+install(TARGETS RRT_cinematic
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 install(DIRECTORY launch config scripts
         DESTINATION share/${PROJECT_NAME})
 
